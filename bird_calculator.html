@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bird Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0ede8;
+    --muted: #787570;
+    --accent: #b8f55c;
+    --accent-dim: rgba(184,245,92,0.12);
+    --accent-border: rgba(184,245,92,0.35);
+    --op: #55c5f5;
+    --op-dim: rgba(85,197,245,0.12);
+    --op-border: rgba(85,197,245,0.3);
+    --warn: #f5a855;
+    --warn-dim: rgba(245,168,85,0.12);
+    --warn-border: rgba(245,168,85,0.3);
+    --danger: #f55555;
+    --danger-dim: rgba(245,85,85,0.1);
+    --danger-border: rgba(245,85,85,0.28);
+    --eq: #b8f55c;
+    --radius: 50%;
+    --transition: 0.12s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  body {
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    padding: 2rem 1rem;
+    overflow-x: hidden;
+  }
+
+  /* subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ── DISPLAY ── */
+  .display {
+    width: 320px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 1.25rem 1.4rem;
+    margin-bottom: 1.6rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .display::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(184,245,92,0.4), transparent);
+  }
+  .display .expr {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 17px;
+    text-align: right;
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+    word-break: break-all;
+  }
+  .display .main-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 38px;
+    font-weight: 500;
+    color: var(--text);
+    text-align: right;
+    line-height: 1;
+    word-break: break-all;
+    letter-spacing: -0.02em;
+  }
+  .display .hist {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 8px;
+    font-family: 'DM Mono', monospace;
+    opacity: 0.7;
+    min-height: 14px;
+  }
+  .mem-indicator {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--warn);
+    opacity: 0;
+    transition: opacity 0.3s;
+    letter-spacing: 0.06em;
+  }
+  .mem-indicator.active { opacity: 1; }
+
+  /* ── BIRD LAYOUT CONTAINER ── */
+  .bird {
+    position: relative;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* section labels */
+  .label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+    text-align: center;
+    opacity: 0.6;
+  }
+
+  /* ── BTN BASE ── */
+  .btn {
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+    border-radius: 50%;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--transition), transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 60% 35%, rgba(255,255,255,0.07), transparent 65%);
+    pointer-events: none;
+  }
+  .btn:hover { background: #24262f; border-color: var(--border2); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+  .btn:active { transform: scale(0.92) translateY(0); box-shadow: none; }
+
+  /* btn variants */
+  .btn.op    { background: var(--op-dim); border-color: var(--op-border); color: var(--op); }
+  .btn.op:hover { background: rgba(85,197,245,0.2); }
+
+  .btn.sp    { background: var(--warn-dim); border-color: var(--warn-border); color: var(--warn); font-size: 12px; }
+  .btn.sp:hover { background: rgba(245,168,85,0.22); }
+
+  .btn.clr   { background: var(--danger-dim); border-color: var(--danger-border); color: var(--danger); font-size: 13px; }
+  .btn.clr:hover { background: rgba(245,85,85,0.18); }
+
+  .btn.eq {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0e0f13;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .btn.eq:hover { background: #ceff7a; border-color: #ceff7a; }
+  .btn.eq::after { background: radial-gradient(circle at 60% 35%, rgba(255,255,255,0.25), transparent 65%); }
+
+  /* ── BEAK (memory) ── */
+  .beak {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .beak .btn { width: 42px; height: 42px; font-size: 11px; }
+
+  /* ── HEAD (clear/util row) ── */
+  .head-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .head-row .btn { width: 54px; height: 54px; }
+
+  /* ── WING+BODY ROW ── */
+  .mid-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  .wing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .wing-row { display: flex; gap: 8px; }
+  .wing .btn { width: 42px; height: 42px; }
+
+  /* left wing curves outward */
+  .wing-left { padding-right: 6px; transform: translateX(-4px); }
+  .wing-right { padding-left: 6px; transform: translateX(4px); }
+
+  /* body center */
+  .body-center {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 0 8px;
+  }
+  .body-center .btn { width: 56px; height: 56px; font-size: 18px; }
+
+  /* ── TAIL ── */
+  .tail {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 10px;
+    margin-bottom: 8px;
+  }
+  .tail .btn { width: 44px; height: 44px; font-size: 12px; }
+
+  /* ── FEET ── */
+  .feet {
+    display: flex;
+    gap: 32px;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .foot { display: flex; gap: 8px; }
+  .foot .btn { width: 44px; height: 44px; font-size: 12px; }
+
+  /* decorative bird outline (SVG underlay) */
+  .bird-outline {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    opacity: 0.06;
+  }
+
+  /* ── RIPPLE ── */
+  @keyframes ripple {
+    from { transform: scale(0); opacity: 0.5; }
+    to   { transform: scale(2.5); opacity: 0; }
+  }
+  .ripple-el {
+    position: absolute;
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    animation: ripple 0.4s ease-out forwards;
+    pointer-events: none;
+    transform-origin: center;
+    top: 50%; left: 50%;
+    margin: -25px 0 0 -25px;
+  }
+
+  /* ── DISPLAY FLASH ── */
+  @keyframes flash {
+    0%   { background: var(--surface); }
+    30%  { background: rgba(184,245,92,0.08); }
+    100% { background: var(--surface); }
+  }
+  .display.flash-anim { animation: flash 0.35s ease; }
+
+  /* ── TITLE ── */
+  .title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+    opacity: 0.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <p class="title">Bird Calculator</p>
+
+  <!-- DISPLAY -->
+  <div class="display" id="display">
+    <span class="mem-indicator" id="memInd">MEM</span>
+    <div class="expr" id="expr"></div>
+    <div class="main-num" id="mainNum">0</div>
+    <div class="hist" id="hist">ready</div>
+  </div>
+
+  <!-- BIRD -->
+  <div class="bird">
+
+    <!-- BEAK -->
+    <div class="label">beak — memory</div>
+    <div class="beak">
+      <button class="btn sp" onclick="ca('mc')">MC</button>
+      <button class="btn sp" onclick="ca('mr')">MR</button>
+      <button class="btn sp" onclick="ca('m+')">M+</button>
+      <button class="btn sp" onclick="ca('m-')">M−</button>
+    </div>
+
+    <!-- HEAD -->
+    <div class="label">head</div>
+    <div class="head-row">
+      <button class="btn clr" onclick="ca('AC')">AC</button>
+      <button class="btn clr" onclick="ca('back')">⌫</button>
+      <button class="btn sp" onclick="ca('%')">%</button>
+      <button class="btn sp" onclick="ca('sqrt')">√</button>
+    </div>
+
+    <!-- WINGS + BODY -->
+    <div class="mid-row">
+
+      <!-- LEFT WING -->
+      <div class="wing wing-left">
+        <div class="label" style="text-align:right;margin-bottom:4px">wing ←</div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('7')">7</button>
+          <button class="btn" onclick="ca('8')">8</button>
+        </div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('4')">4</button>
+          <button class="btn" onclick="ca('5')">5</button>
+        </div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('1')">1</button>
+          <button class="btn" onclick="ca('2')">2</button>
+        </div>
+      </div>
+
+      <!-- BODY -->
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <div class="label">body</div>
+        <div class="body-center">
+          <button class="btn" onclick="ca('0')">0</button>
+          <button class="btn" onclick="ca('.')">.</button>
+          <button class="btn op" onclick="ca('+')">+</button>
+          <button class="btn eq" onclick="ca('=')">=</button>
+        </div>
+      </div>
+
+      <!-- RIGHT WING -->
+      <div class="wing wing-right">
+        <div class="label" style="text-align:left;margin-bottom:4px">→ wing</div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('9')">9</button>
+          <button class="btn op" onclick="ca('/')">÷</button>
+        </div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('6')">6</button>
+          <button class="btn op" onclick="ca('*')">×</button>
+        </div>
+        <div class="wing-row">
+          <button class="btn" onclick="ca('3')">3</button>
+          <button class="btn op" onclick="ca('-')">−</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAIL -->
+    <div class="label" style="margin-top:10px">tail — trig (degrees)</div>
+    <div class="tail">
+      <button class="btn sp" onclick="ca('sin')">sin</button>
+      <button class="btn sp" onclick="ca('cos')">cos</button>
+      <button class="btn sp" onclick="ca('tan')">tan</button>
+      <button class="btn sp" onclick="ca('log')">log</button>
+      <button class="btn sp" onclick="ca('ln')">ln</button>
+    </div>
+
+    <!-- FEET -->
+    <div class="label" style="margin-top:6px">feet</div>
+    <div class="feet">
+      <div class="foot">
+        <button class="btn sp" onclick="ca('pi')">π</button>
+        <button class="btn sp" onclick="ca('inv')">1/x</button>
+      </div>
+      <div class="foot">
+        <button class="btn sp" onclick="ca('x2')">x²</button>
+        <button class="btn sp" onclick="ca('neg')">±</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let cur = '0', expr = '', mem = 0, justEval = false;
+  const ops = ['+', '-', '*', '/'];
+
+  function upd() {
+    document.getElementById('mainNum').textContent = cur;
+    document.getElementById('expr').textContent = expr;
+  }
+
+  function flashDisplay() {
+    const d = document.getElementById('display');
+    d.classList.remove('flash-anim');
+    void d.offsetWidth;
+    d.classList.add('flash-anim');
+  }
+
+  function ripple(btn) {
+    const r = document.createElement('span');
+    r.className = 'ripple-el';
+    btn.appendChild(r);
+    setTimeout(() => r.remove(), 420);
+  }
+
+  function fmt(n) {
+    if (!isFinite(n)) return 'Error';
+    if (Math.abs(n) >= 1e12 || (Math.abs(n) < 1e-9 && n !== 0)) return parseFloat(n.toPrecision(8)) + '';
+    return parseFloat(n.toFixed(10)) + '';
+  }
+
+  function ca(v, btnEl) {
+    if (btnEl) ripple(btnEl);
+
+    // Clear all
+    if (v === 'AC') { cur = '0'; expr = ''; justEval = false; document.getElementById('hist').textContent = 'cleared'; upd(); return; }
+    // Backspace
+    if (v === 'back') {
+      if (justEval) { cur = '0'; justEval = false; upd(); return; }
+      cur = cur.length > 1 ? cur.slice(0, -1) : '0'; upd(); return;
+    }
+    // Evaluate
+    if (v === '=') {
+      try {
+        const full = expr + cur;
+        let r = Function('"use strict";return (' + full + ')')();
+        document.getElementById('hist').textContent = full + ' = ' + fmt(r);
+        flashDisplay();
+        cur = fmt(r); expr = ''; justEval = true;
+      } catch(e) { cur = 'Error'; expr = ''; justEval = true; }
+      upd(); return;
+    }
+    // Operators
+    if (ops.includes(v)) {
+      expr = (justEval ? cur : expr + cur) + v;
+      cur = '0'; justEval = false; upd(); return;
+    }
+    // Unary ops
+    if (v === '%')    { cur = fmt(parseFloat(cur) / 100); upd(); return; }
+    if (v === 'sqrt') { cur = fmt(Math.sqrt(parseFloat(cur))); upd(); return; }
+    if (v === 'x2')   { cur = fmt(Math.pow(parseFloat(cur), 2)); upd(); return; }
+    if (v === 'inv')  { cur = fmt(1 / parseFloat(cur)); upd(); return; }
+    if (v === 'neg')  { cur = fmt(parseFloat(cur) * -1); upd(); return; }
+    if (v === 'pi')   { cur = Math.PI.toFixed(10) + ''; upd(); return; }
+    if (v === 'sin')  { cur = fmt(Math.sin(parseFloat(cur) * Math.PI / 180)); upd(); return; }
+    if (v === 'cos')  { cur = fmt(Math.cos(parseFloat(cur) * Math.PI / 180)); upd(); return; }
+    if (v === 'tan')  { cur = fmt(Math.tan(parseFloat(cur) * Math.PI / 180)); upd(); return; }
+    if (v === 'log')  { cur = fmt(Math.log10(parseFloat(cur))); upd(); return; }
+    if (v === 'ln')   { cur = fmt(Math.log(parseFloat(cur))); upd(); return; }
+    // Memory
+    if (v === 'mc') { mem = 0; document.getElementById('memInd').classList.remove('active'); document.getElementById('hist').textContent = 'memory cleared'; return; }
+    if (v === 'mr') { cur = fmt(mem); upd(); return; }
+    if (v === 'm+') { mem += parseFloat(cur); document.getElementById('memInd').classList.add('active'); document.getElementById('hist').textContent = 'memory: ' + fmt(mem); return; }
+    if (v === 'm-') { mem -= parseFloat(cur); document.getElementById('memInd').classList.add('active'); document.getElementById('hist').textContent = 'memory: ' + fmt(mem); return; }
+    // Decimal
+    if (v === '.') { if (!cur.includes('.')) { cur += '.'; upd(); } return; }
+    // Digits
+    if (justEval || cur === '0') { cur = v; justEval = false; }
+    else { cur += v; }
+    upd();
+  }
+
+  // attach ripple via event delegation
+  document.querySelectorAll('.btn').forEach(b => {
+    b.addEventListener('click', function() { ripple(this); });
+  });
+
+  // keyboard support
+  document.addEventListener('keydown', e => {
+    const map = {
+      'Enter':'=', '=':'=', 'Backspace':'back', 'Escape':'AC',
+      '+':'+', '-':'-', '*':'*', '/':'/', '%':'%',
+      '.':'.', ',':'.'
+    };
+    if (map[e.key]) { e.preventDefault(); ca(map[e.key]); return; }
+    if (e.key >= '0' && e.key <= '9') ca(e.key);
+  });
+</script>
+</body>
+</html>
